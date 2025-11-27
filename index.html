@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Big Two (Pusoy Dos)</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles for card display */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            /* Green Casino Table Background */
+            background: radial-gradient(circle at center, #35654d 0%, #1e3c2f 100%);
+            height: 100dvh; 
+            width: 100vw;
+            overflow: hidden;
+            color: white;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* --- Card Styling --- */
+        .card {
+            width: 44px; /* Mobile base size */
+            height: 60px;
+            border-radius: 4px;
+            border: 1px solid #999;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 2px;
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            background-color: #fff;
+            color: #000;
+            user-select: none;
+            box-shadow: 1px 1px 3px rgba(0,0,0,0.4);
+            position: relative;
+            flex-shrink: 0;
+        }
+
+        @media (min-width: 768px) {
+            .card {
+                width: 75px; 
+                height: 105px;
+                font-size: 18px;
+                padding: 5px;
+                border-radius: 6px;
+            }
+        }
+
+        .card-selected {
+            transform: translateY(-20px) !important;
+            border: 2px solid #4f46e5;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.3);
+            z-index: 50;
+        }
+
+        .card::after {
+            content: attr(data-suit);
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 24px;
+            opacity: 0.15;
+            pointer-events: none;
+        }
+        @media (min-width: 768px) {
+            .card::after { font-size: 40px; }
+        }
+
+        .red { color: #d00000; } 
+        .black { color: #1a1a1a; } 
+
+        /* Opponent Card Backs */
+        .card-back {
+            width: 20px;
+            height: 28px;
+            border-radius: 2px;
+            background: repeating-linear-gradient(45deg, #606dbc, #606dbc 5px, #465298 5px, #465298 10px);
+            border: 1px solid #fff;
+            margin-left: -14px;
+        }
+        .card-back:first-child { margin-left: 0; }
+        
+        @media (min-width: 768px) {
+            .card-back { width: 30px; height: 42px; margin-left: -20px; }
+        }
+
+        .opponent-hand-visual {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-top: 2px;
+        }
+
+        /* --- Played Cards Styling --- */
+        /* Default horizontal overlap (CPU 2 & Player) */
+        .played-card {
+            margin-left: -28px; 
+            box-shadow: -1px 1px 4px rgba(0,0,0,0.3);
+            cursor: default;
+        }
+        .played-card:first-child { margin-left: 0; }
+
+        /* CPU 1 (Left) - Vertical Stack, Rotated 90deg */
+        .played-card-rotate-left {
+            transform: rotate(90deg);
+            margin-top: -45px; /* Strong vertical overlap */
+            margin-left: 0;
+            box-shadow: 1px 2px 4px rgba(0,0,0,0.3);
+        }
+        /* Reset first child margin for vertical stack */
+        .played-card-rotate-left:first-child { margin-top: 0; }
+
+        /* CPU 3 (Right) - Vertical Stack, Rotated -90deg */
+        .played-card-rotate-right {
+            transform: rotate(-90deg);
+            margin-top: -45px; /* Strong vertical overlap */
+            margin-left: 0;
+            box-shadow: -1px 2px 4px rgba(0,0,0,0.3);
+        }
+        .played-card-rotate-right:first-child { margin-top: 0; }
+
+        @media (min-width: 768px) {
+            .played-card { margin-left: -45px; }
+            .played-card-rotate-left, .played-card-rotate-right {
+                margin-top: -80px; /* Adjusted for larger desktop cards */
+            }
+        }
+        
+        /* Player Avatar/Info Box */
+        .player-info {
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.5rem;
+            background-color: rgba(31, 41, 55, 0.75); 
+            backdrop-filter: blur(2px);
+            color: white;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.15);
+            text-align: center;
+            transition: all 0.3s;
+            min-width: 70px;
+            z-index: 30;
+        }
+        
+        .player-info.current-turn {
+            border-color: #fbbf24;
+            box-shadow: 0 0 15px rgba(251, 191, 36, 0.6);
+            background-color: rgba(55, 65, 81, 0.95);
+            transform: scale(1.05);
+        }
+
+        /* Pass Badge */
+        .pass-badge {
+            background-color: #ef4444;
+            color: white;
+            padding: 4px 12px;
+            border-radius: 9999px;
+            font-weight: bold;
+            font-size: 0.8rem;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+            transform: rotate(-5deg);
+            border: 2px solid white;
+        }
+
+        /* Human Hand Container */
+        #human-hand-container {
+            display: flex;
+            justify-content: center;
+            padding: 30px 10px 10px 10px; 
+            overflow-x: auto;
+            overflow-y: hidden;
+            min-height: 100px;
+            width: 100%;
+        }
+        #human-hand-container .card {
+            margin-right: -20px; 
+            transition: margin-right 0.2s, transform 0.2s;
+        }
+        @media (min-width: 768px) {
+            #human-hand-container .card { margin-right: -40px; }
+            #human-hand-container { min-height: 150px; }
+        }
+        #human-hand-container .card:hover, #human-hand-container .card-selected {
+            z-index: 100;
+        }
+        
+        /* --- Layout Grid --- */
+        .game-board {
+            position: relative;
+            flex: 1;
+            width: 100%;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        
+        /* --- Avatar Positions --- */
+        .pos-top { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); }
+        .pos-left { position: absolute; top: 35%; left: 5px; transform: translateY(-50%); }
+        .pos-right { position: absolute; top: 35%; right: 5px; transform: translateY(-50%); }
+        
+        /* --- Play Slots --- */
+        /* Top: Horizontal Row (Below Avatar) */
+        .slot-top { position: absolute; top: 95px; left: 50%; transform: translateX(-50%); display: flex; justify-content: center; }
+        
+        /* Left: Vertical Column (Right of Avatar) */
+        .slot-left { 
+            position: absolute; 
+            top: 35%; 
+            left: 95px; /* Offset from left edge avatar */
+            transform: translateY(-50%); 
+            display: flex; 
+            flex-direction: column; /* Vertical stack */
+            justify-content: center; 
+            align-items: center; 
+        }
+        
+        /* Right: Vertical Column (Left of Avatar) */
+        .slot-right { 
+            position: absolute; 
+            top: 35%; 
+            right: 95px; /* Offset from right edge avatar */
+            transform: translateY(-50%); 
+            display: flex; 
+            flex-direction: column; /* Vertical stack */
+            justify-content: center; 
+            align-items: center; 
+        }
+        
+        /* Bottom: Horizontal Row (Above Hand) */
+        .slot-bottom { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); display: flex; justify-content: center; z-index: 20; }
+
+        @media (min-width: 768px) {
+            .pos-left { left: 20px; }
+            .pos-right { right: 20px; }
+            .slot-left { left: 160px; }
+            .slot-right { right: 160px; }
+            .slot-top { top: 130px; }
+        }
+
+        /* Controls Bar */
+        .controls-bar {
+            background-image: linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.5) 60%, transparent 100%);
+            padding: 10px;
+            padding-bottom: max(20px, env(safe-area-inset-bottom)); 
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            z-index: 50;
+        }
+
+        /* Status Message */
+        #game-status-message {
+            position: absolute;
+            top: 50%; 
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 10;
+            background-color: rgba(0, 0, 0, 0.6);
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 0.9rem;
+            border: 1px solid rgba(234, 179, 8, 0.4);
+            white-space: nowrap;
+            pointer-events: none;
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- Start Game Overlay -->
+    <div id="start-screen" class="fixed inset-0 bg-black bg-opacity-80 flex flex-col items-center justify-center z-[100]">
+        <div class="text-center animate-bounce">
+            <div class="text-6xl mb-4">♠️♥️♣️♦️</div>
+        </div>
+        <!-- Added padding-bottom and increased leading to prevent clipping of "g" -->
+        <h1 class="text-5xl md:text-7xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-yellow-400 to-yellow-600 mb-8 drop-shadow-lg tracking-tight pb-2 leading-tight">
+            Big Two
+        </h1>
+        <button onclick="startGame()" class="bg-gradient-to-r from-green-600 to-green-800 hover:from-green-500 hover:to-green-700 text-white font-black py-4 px-12 rounded-full text-2xl shadow-[0_0_25px_rgba(34,197,94,0.6)] transform hover:scale-105 transition duration-300 border-4 border-green-500">
+            START GAME
+        </button>
+        <p class="text-gray-400 mt-6 text-sm">First to empty their hand wins!</p>
+    </div>
+
+    <!-- Game Board Area -->
+    <div class="game-board">
+        
+        <!-- Center Status -->
+        <div id="game-status-message">
+            Waiting to start...
+        </div>
+
+        <!-- CPU 2 (Top) -->
+        <div class="pos-top flex flex-col items-center">
+            <div id="player-2-info" class="player-info">
+                <div class="text-[10px] md:text-sm font-bold text-yellow-100">CPU 2</div>
+                <div id="player-2-hand-visual" class="opponent-hand-visual"></div>
+                <div id="player-2-count-text" class="text-[9px] md:text-xs text-gray-400">13</div>
+            </div>
+        </div>
+        <!-- CPU 2 Played Cards -->
+        <div id="player-2-play-slot" class="slot-top"></div>
+
+        <!-- CPU 1 (Left) -->
+        <div class="pos-left flex flex-col items-start">
+            <div id="player-1-info" class="player-info">
+                <div class="text-[10px] md:text-sm font-bold text-yellow-100">CPU 1</div>
+                <div id="player-1-hand-visual" class="opponent-hand-visual"></div>
+                <div id="player-1-count-text" class="text-[9px] md:text-xs text-gray-400">13</div>
+            </div>
+        </div>
+        <!-- CPU 1 Played Cards -->
+        <div id="player-1-play-slot" class="slot-left"></div>
+
+        <!-- CPU 3 (Right) -->
+        <div class="pos-right flex flex-col items-end">
+            <div id="player-3-info" class="player-info">
+                <div class="text-[10px] md:text-sm font-bold text-yellow-100">CPU 3</div>
+                <div id="player-3-hand-visual" class="opponent-hand-visual"></div>
+                <div id="player-3-count-text" class="text-[9px] md:text-xs text-gray-400">13</div>
+            </div>
+        </div>
+        <!-- CPU 3 Played Cards -->
+        <div id="player-3-play-slot" class="slot-right"></div>
+
+        <!-- Player Played Cards (Bottom) -->
+        <div id="player-0-play-slot" class="slot-bottom"></div>
+
+    </div>
+
+    <!-- Bottom Controls & Hand -->
+    <div class="controls-bar">
+        
+        <!-- Hand Header -->
+        <div class="flex justify-between items-center px-4 mb-1">
+            <div class="flex items-center gap-2">
+                <div class="text-xl md:text-2xl font-black text-green-400 tracking-wide drop-shadow-md">YOU</div>
+                <div id="message-box" class="text-red-300 text-xs md:text-sm font-bold h-5 flex items-center"></div>
+            </div>
+            
+            <div class="flex gap-2">
+                 <button onclick="sortHand('rank')" class="bg-gray-700 bg-opacity-80 hover:bg-gray-600 px-3 py-1.5 rounded text-xs md:text-sm font-bold text-gray-200 border border-gray-500/50">Rank</button>
+                 <button onclick="sortHand('suit')" class="bg-gray-700 bg-opacity-80 hover:bg-gray-600 px-3 py-1.5 rounded text-xs md:text-sm font-bold text-gray-200 border border-gray-500/50">Suit</button>
+            </div>
+        </div>
+
+        <!-- Hand Cards -->
+        <div id="human-hand-container">
+            <!-- Cards injected here -->
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex gap-3 h-14 md:h-16 px-2 mt-1">
+            <button id="pass-button" onclick="handlePass()" class="flex-1 bg-gray-600 hover:bg-gray-500 rounded-xl font-bold text-lg text-gray-100 active:bg-gray-700 shadow-lg border-b-4 border-gray-800 active:border-b-0 active:translate-y-1">PASS</button>
+            <button id="play-button" onclick="handlePlay()" class="flex-[2] bg-indigo-600 hover:bg-indigo-500 rounded-xl font-bold text-xl text-white shadow-lg active:bg-indigo-700 border-b-4 border-indigo-800 active:border-b-0 active:translate-y-1 tracking-widest">PLAY</button>
+        </div>
+    </div>
+
+    <!-- Game Over Modal -->
+    <div id="modal" class="hidden fixed inset-0 bg-black bg-opacity-90 flex items-center justify-center z-[60] backdrop-blur-sm px-4">
+        <div class="bg-gray-800 p-8 rounded-2xl text-center shadow-2xl w-full max-w-md border-2 border-yellow-500 relative">
+            <div class="absolute -top-10 left-1/2 transform -translate-x-1/2 text-6xl">🏆</div>
+            <h3 id="modal-title" class="text-4xl font-black mb-2 text-white mt-4">Game Over!</h3>
+            <div id="modal-message" class="text-xl mb-8 text-gray-300 font-medium"></div>
+            
+            <div id="all-revealed-hands" class="mb-8 flex flex-col gap-3 bg-black/30 p-4 rounded-lg">
+                <!-- Revealed hands -->
+            </div>
+
+            <!-- Updated Play Again button to call playAgain() instead of reload -->
+            <button onclick="playAgain()" class="w-full bg-yellow-500 hover:bg-yellow-400 text-black font-black py-4 px-8 rounded-xl shadow-lg text-lg transition-transform hover:scale-105">
+                PLAY AGAIN
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Game State Variables
+        let players = [];
+        let currentPlayerIndex = 0;
+        let selectedCards = [];
+        let tableHand = null;
+        let passesInARow = 0;
+        const totalPlayers = 4;
+        const CARD_RANKS = ['3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A', '2'];
+        const CARD_SUITS = ['D', 'C', 'H', 'S']; // Diamonds < Clubs < Hearts < Spades
+        let isFirstGameTurn = true;
+        let isGameOver = false;
+
+        // --- Core Card and Hand Logic ---
+
+        function getCardValue(rank, suit) {
+            const rankIndex = CARD_RANKS.indexOf(rank);
+            const suitIndex = CARD_SUITS.indexOf(suit);
+            return rankIndex * 4 + suitIndex;
+        }
+
+        function createDeck() {
+            const deck = [];
+            for (const suit of CARD_SUITS) {
+                for (const rank of CARD_RANKS) {
+                    let displaySuit = '';
+                    if (suit === 'D') displaySuit = '♦';
+                    else if (suit === 'C') displaySuit = '♣';
+                    else if (suit === 'H') displaySuit = '♥';
+                    else if (suit === 'S') displaySuit = '♠';
+
+                    deck.push({
+                        rank: rank,
+                        suit: suit,
+                        suitChar: displaySuit,
+                        value: getCardValue(rank, suit),
+                        display: rank, 
+                        color: (suit === 'D' || suit === 'H') ? 'red' : 'black'
+                    });
+                }
+            }
+            return deck;
+        }
+
+        function shuffleDeck(deck) {
+            for (let i = deck.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [deck[i], deck[j]] = [deck[j], deck[i]];
+            }
+        }
+
+        function dealCards(deck) {
+            players = [];
+            for (let i = 0; i < totalPlayers; i++) {
+                players.push({
+                    id: i,
+                    isHuman: i === 0,
+                    hand: [],
+                    status: 'Waiting...',
+                    currentRoundPlay: null,
+                });
+            }
+            for (let i = 0; i < 52; i++) {
+                players[i % totalPlayers].hand.push(deck[i]);
+            }
+            players.forEach(p => p.hand.sort((a, b) => a.value - b.value));
+        }
+
+        function checkHandType(cards) {
+            const N = cards.length;
+            if (N === 0 || N === 4) return null;
+            cards.sort((a, b) => a.value - b.value);
+            const ranks = cards.map(c => CARD_RANKS.indexOf(c.rank));
+            const distinctRanks = [...new Set(ranks)];
+            const counts = {};
+            ranks.forEach(r => counts[r] = (counts[r] || 0) + 1);
+            const countValues = Object.values(counts);
+            const highCardValue = cards[N - 1].value;
+
+            if (N === 1) return { type: 'Single', size: 1, value: highCardValue };
+            if (N === 2 && distinctRanks.length === 1) return { type: 'Pair', size: 2, value: highCardValue };
+            if (N === 3 && distinctRanks.length === 1) return { type: 'Triple', size: 3, value: highCardValue };
+
+            if (N === 5) {
+                const isFlush = cards.every(c => c.suit === cards[0].suit);
+                let isStraight = false;
+                const rankValues = cards.map(c => CARD_RANKS.indexOf(c.rank));
+                if (distinctRanks.length === 5) {
+                    const sorted = rankValues.sort((a, b) => a - b);
+                    if (sorted.every((r, i) => r === sorted[0] + i)) isStraight = true;
+                }
+
+                if (countValues.includes(3) && countValues.includes(2)) {
+                    const tripleRank = Number(Object.keys(counts).find(key => counts[key] === 3));
+                    const tripleCard = cards.find(c => CARD_RANKS.indexOf(c.rank) === tripleRank);
+                    return { type: 'Full House', size: 5, value: tripleCard.value };
+                }
+                if (countValues.includes(4)) {
+                    const fourRank = Number(Object.keys(counts).find(key => counts[key] === 4));
+                    const fourCard = cards.find(c => CARD_RANKS.indexOf(c.rank) === fourRank);
+                    return { type: 'Four of a Kind', size: 5, value: fourCard.value };
+                }
+                
+                if (isStraight && isFlush) return { type: 'Straight Flush', size: 5, value: highCardValue };
+                if (isFlush) return { type: 'Flush', size: 5, value: highCardValue };
+                if (isStraight) return { type: 'Straight', size: 5, value: highCardValue };
+            }
+            return null;
+        }
+
+        function compareHands(newHand, currentHand) {
+            if (!currentHand) {
+                if (isFirstGameTurn) { 
+                     const has3D = newHand.cards.some(c => c.rank === '3' && c.suit === 'D');
+                     if (!has3D) return { isValid: false, message: "First move must include 3♦." };
+                }
+                return { isValid: true };
+            }
+            if (newHand.size !== currentHand.size) return { isValid: false, message: `Must play ${currentHand.size} cards.` };
+            
+            if (newHand.size === 5) {
+                const types = ['Straight', 'Flush', 'Full House', 'Four of a Kind', 'Straight Flush'];
+                const cIdx = types.indexOf(currentHand.type);
+                const nIdx = types.indexOf(newHand.type);
+                if (nIdx > cIdx) return { isValid: true };
+                if (nIdx === cIdx && newHand.value > currentHand.value) return { isValid: true };
+                return { isValid: false, message: "Hand too low." };
+            } else {
+                if (newHand.value > currentHand.value) return { isValid: true };
+                return { isValid: false, message: "Card(s) too low." };
+            }
+        }
+
+        // --- Game Flow and UI Management ---
+
+        function renderUI() {
+            const humanPlayer = players[0];
+            const container = document.getElementById('human-hand-container');
+            const messageBox = document.getElementById('message-box');
+            const gameStatus = document.getElementById('game-status-message');
+
+            if (container) container.innerHTML = '';
+            selectedCards = [];
+            if (messageBox) messageBox.textContent = '';
+
+            // Render Human Hand
+            if (container && !isGameOver) {
+                humanPlayer.hand.forEach((card, index) => {
+                    const cardDiv = document.createElement('div');
+                    cardDiv.className = `card ${card.color} flex-shrink-0`;
+                    cardDiv.setAttribute('data-suit', card.suitChar);
+                    
+                    cardDiv.innerHTML = `
+                        <div class="flex flex-col leading-none">
+                            <span>${card.display}</span>
+                            <span>${card.suitChar}</span>
+                        </div>
+                        <div class="absolute bottom-1 right-1 transform rotate-180 flex flex-col leading-none">
+                            <span>${card.display}</span>
+                            <span>${card.suitChar}</span>
+                        </div>
+                    `;
+                    
+                    cardDiv.dataset.index = index;
+                    cardDiv.onclick = () => toggleCardSelection(cardDiv, card);
+                    container.appendChild(cardDiv);
+                });
+            }
+
+            // Update All Players
+            players.forEach((p, i) => {
+                const infoDiv = document.getElementById(`player-${i}-info`);
+                const playSlot = document.getElementById(`player-${i}-play-slot`);
+                
+                if (i !== 0) {
+                    const handVisualDiv = document.getElementById(`player-${i}-hand-visual`);
+                    const countText = document.getElementById(`player-${i}-count-text`);
+                    if (countText) countText.textContent = `${p.hand.length} cards`;
+                    
+                    if (handVisualDiv && !isGameOver) {
+                        handVisualDiv.innerHTML = '';
+                        const visualCount = Math.min(p.hand.length, 13);
+                        for(let c = 0; c < visualCount; c++) {
+                            const backDiv = document.createElement('div');
+                            backDiv.className = 'card-back';
+                            handVisualDiv.appendChild(backDiv);
+                        }
+                    } else if (handVisualDiv && isGameOver) {
+                         handVisualDiv.innerHTML = '';
+                    }
+                }
+
+                if (infoDiv) infoDiv.classList.remove('current-turn');
+                if (i === currentPlayerIndex && !isGameOver) {
+                    if (infoDiv) infoDiv.classList.add('current-turn');
+                }
+
+                if (playSlot) {
+                    playSlot.innerHTML = ''; 
+                    if (p.currentRoundPlay) {
+                        if (p.currentRoundPlay.type === 'pass') {
+                            const badge = document.createElement('span');
+                            badge.className = 'pass-badge';
+                            badge.textContent = 'PASS';
+                            playSlot.appendChild(badge);
+                        } else if (p.currentRoundPlay.type === 'play') {
+                            p.currentRoundPlay.cards.forEach(card => {
+                                const cDiv = document.createElement('div');
+                                
+                                // --- ROTATION LOGIC ---
+                                // CPU 1 (Left): Rotate 90deg
+                                // CPU 3 (Right): Rotate -90deg
+                                // CPU 2 & Player: No rotation
+                                let rotateClass = 'played-card';
+                                if (i === 1) rotateClass = 'card played-card-rotate-left';
+                                else if (i === 3) rotateClass = 'card played-card-rotate-right';
+                                else rotateClass = 'card played-card';
+
+                                cDiv.className = `${rotateClass} ${card.color} flex-shrink-0`;
+                                cDiv.setAttribute('data-suit', card.suitChar);
+                                
+                                // Full card graphic structure
+                                cDiv.innerHTML = `
+                                    <div class="flex flex-col leading-none">
+                                        <span>${card.display}</span>
+                                        <span>${card.suitChar}</span>
+                                    </div>
+                                    <div class="absolute bottom-1 right-1 transform rotate-180 flex flex-col leading-none">
+                                        <span>${card.display}</span>
+                                        <span>${card.suitChar}</span>
+                                    </div>
+                                `;
+                                playSlot.appendChild(cDiv);
+                            });
+                        }
+                    }
+                }
+            });
+
+            if (gameStatus) {
+                if (isGameOver) {
+                    gameStatus.textContent = "Game Over";
+                } else if (isFirstGameTurn) {
+                    gameStatus.textContent = "Play 3♦";
+                } else if (tableHand) {
+                    const winnerName = tableHand.playedBy === 0 ? "You" : `CPU ${tableHand.playedBy}`;
+                    gameStatus.textContent = `${tableHand.type} (${winnerName})`;
+                } else {
+                    const currentPlayerName = currentPlayerIndex === 0 ? "Your Turn" : `CPU ${currentPlayerIndex}'s Turn`;
+                    gameStatus.textContent = currentPlayerName;
+                }
+            }
+
+            const playBtn = document.getElementById('play-button');
+            const passBtn = document.getElementById('pass-button');
+            if (playBtn) playBtn.disabled = currentPlayerIndex !== 0 || isGameOver;
+            if (playBtn) playBtn.classList.toggle('opacity-50', currentPlayerIndex !== 0 || isGameOver);
+            
+            if (passBtn) passBtn.disabled = currentPlayerIndex !== 0 || isGameOver || tableHand === null;
+            if (passBtn) passBtn.classList.toggle('opacity-50', currentPlayerIndex !== 0 || isGameOver || tableHand === null);
+        }
+
+        function toggleCardSelection(cardDiv, card) {
+            if (currentPlayerIndex !== 0 || isGameOver) return;
+            const index = Number(cardDiv.dataset.index);
+            const idxInSel = selectedCards.findIndex(s => s.index === index);
+
+            if (idxInSel > -1) {
+                selectedCards.splice(idxInSel, 1);
+                cardDiv.classList.remove('card-selected');
+            } else if (selectedCards.length < 5) {
+                selectedCards.push({ card, index });
+                cardDiv.classList.add('card-selected');
+            }
+        }
+
+        function sortHand(criteria) {
+            if(isGameOver) return;
+            const hand = players[0].hand;
+            if (criteria === 'rank') hand.sort((a, b) => a.value - b.value);
+            else if (criteria === 'suit') {
+                hand.sort((a, b) => {
+                    const sA = CARD_SUITS.indexOf(a.suit), sB = CARD_SUITS.indexOf(b.suit);
+                    return sA !== sB ? sA - sB : CARD_RANKS.indexOf(a.rank) - CARD_RANKS.indexOf(b.rank);
+                });
+            }
+            renderUI();
+        }
+
+        function handlePlay() {
+            if (currentPlayerIndex !== 0 || isGameOver) return;
+            const cards = selectedCards.map(s => s.card);
+            const type = checkHandType(cards);
+            const msg = document.getElementById('message-box');
+
+            if (!type) { if(msg) msg.textContent = "Invalid Hand"; return; }
+            
+            const comp = compareHands({ ...type, cards }, tableHand);
+            if (!comp.isValid) { if(msg) msg.textContent = comp.message; return; }
+
+            processMove(0, { ...type, cards });
+        }
+
+        function handlePass() {
+            if (currentPlayerIndex !== 0 || isGameOver) return;
+            if (!tableHand) { 
+                const msg = document.getElementById('message-box');
+                if(msg) msg.textContent = "Cannot pass now."; 
+                return; 
+            }
+            processPass(0);
+        }
+
+        function processMove(pIdx, handData) {
+            const p = players[pIdx];
+            p.currentRoundPlay = { type: 'play', cards: handData.cards };
+            
+            p.hand = p.hand.filter(c => !handData.cards.includes(c));
+            if (pIdx === 0) selectedCards = []; 
+
+            tableHand = { ...handData, playedBy: pIdx };
+            passesInARow = 0;
+            if (isFirstGameTurn) isFirstGameTurn = false;
+
+            // Update UI to show the played card
+            renderUI();
+
+            if (p.hand.length === 0) {
+                // Brief pause to see the winning move
+                setTimeout(() => endGame(p), 1500);
+            } else {
+                nextTurn();
+            }
+        }
+
+        function processPass(pIdx) {
+            players[pIdx].currentRoundPlay = { type: 'pass' };
+            passesInARow++;
+            nextTurn();
+        }
+
+        function nextTurn() {
+            if (isGameOver) return;
+
+            if (passesInARow === totalPlayers - 1) {
+                 const winnerIdx = tableHand.playedBy;
+                 tableHand = null;
+                 passesInARow = 0;
+                 currentPlayerIndex = winnerIdx;
+                 players.forEach(p => p.currentRoundPlay = null);
+            } else {
+                currentPlayerIndex = (currentPlayerIndex + 1) % totalPlayers;
+            }
+            
+            renderUI();
+
+            if (!players[currentPlayerIndex].isHuman && !isGameOver) {
+                setTimeout(runComputerTurn, 1000);
+            }
+        }
+
+        function runComputerTurn() {
+            if (isGameOver) return;
+            const p = players[currentPlayerIndex];
+            const nextPlayerIdx = (currentPlayerIndex + 1) % totalPlayers;
+            const nextPlayerHasLastCard = players[nextPlayerIdx].hand.length === 1;
+
+            const size = tableHand ? tableHand.size : 0;
+            const allHands = generateAllValidHands(p.hand, size);
+
+            let candidates = allHands.filter(h => {
+                if (isFirstGameTurn) return h.cards.some(c => c.rank === '3' && c.suit === 'D');
+                if (!tableHand) return true;
+                return compareHands({ ...h, cards: h.cards }, tableHand).isValid;
+            });
+
+            // --- AI STRATEGY ---
+            
+            // 1. Analyze Hand Structure to prevent breaking good combos
+            const rankCounts = {};
+            p.hand.forEach(c => {
+                rankCounts[c.rank] = (rankCounts[c.rank] || 0) + 1;
+            });
+
+            candidates.forEach(h => {
+                let score = h.value; // Base Score: Lower is better (play low cards first)
+
+                // 2. Preference Weights (Encourage Patterns)
+                if (h.size === 5) score -= 1000; // Heavily prefer 5-card hands
+                else if (h.size === 3) score -= 500;
+                else if (h.size === 2) score -= 200;
+
+                // 3. Structure Preservation (Don't break Pairs/Triples for Singles)
+                if (h.type === 'Single') {
+                    const count = rankCounts[h.cards[0].rank];
+                    if (count === 2) score += 2000; // Breaking a pair is bad
+                    else if (count === 3) score += 3000; // Breaking a triple is worse
+                    else if (count === 4) score += 4000;
+                } else if (h.type === 'Pair') {
+                    const count = rankCounts[h.cards[0].rank];
+                    if (count === 3) score += 2000; // Breaking a triple is bad
+                    else if (count === 4) score += 3000;
+                }
+
+                // 4. Urgency & Blocking (Next Player has 1 card left)
+                if (nextPlayerHasLastCard) {
+                    // If leading (Free Turn), DO NOT play Single. Force them to pass.
+                    if (!tableHand && h.type === 'Single') {
+                        score += 5000; 
+                    }
+                    
+                    // If forced to play Single, play the HIGHEST possible card to block
+                    if (h.type === 'Single') {
+                        // Invert value logic: Higher value becomes "better" (lower score)
+                        score -= (h.value * 500); 
+                    }
+                } else {
+                    // Normal Play: Try to save 2s
+                    if (h.cards.some(c => c.rank === '2')) {
+                        score += 1500; // Add penalty to playing 2s early
+                    }
+                }
+                
+                // 5. Winning Move (Always take the win)
+                if (h.cards.length === p.hand.length) {
+                    score = -999999;
+                }
+
+                h.score = score;
+            });
+
+            // Sort by calculated strategic score
+            candidates.sort((a, b) => a.score - b.score);
+
+            if (candidates.length > 0) {
+                processMove(currentPlayerIndex, candidates[0]);
+            } else {
+                processPass(currentPlayerIndex);
+            }
+        }
+
+        function generateAllValidHands(hand, sizeMatch) {
+            const res = [];
+            const combinations = (arr, k) => {
+                if (k > arr.length) return [];
+                if (k === arr.length) return [arr];
+                if (k === 1) return arr.map(x => [x]);
+                let combs = [];
+                for (let i = 0; i < arr.length - k + 1; i++) {
+                    const head = arr.slice(i, i + 1);
+                    const tail = combinations(arr.slice(i + 1), k - 1);
+                    tail.forEach(t => combs.push(head.concat(t)));
+                }
+                return combs;
+            };
+
+            const sizes = sizeMatch > 0 ? [sizeMatch] : [1, 2, 3, 5];
+            sizes.forEach(s => {
+                if(s <= hand.length) {
+                    // Optimization: For AI, if looking for 5 card hands, don't search if not enough cards
+                    // Also limit search depth if hand is huge? (Not needed for 13 cards usually)
+                    const combs = combinations(hand, s);
+                    combs.forEach(c => {
+                        const t = checkHandType(c);
+                        if (t) res.push({ ...t, cards: c });
+                    });
+                }
+            });
+            return res;
+        }
+
+        function endGame(winner) {
+            isGameOver = true;
+            renderUI(); 
+            
+            const modal = document.getElementById('modal');
+            const title = document.getElementById('modal-title');
+            const msg = document.getElementById('modal-message');
+            const revealedContainer = document.getElementById('all-revealed-hands');
+            
+            if (modal) modal.classList.remove('hidden');
+            if (title) title.textContent = winner.isHuman ? "YOU WON!" : "GAME OVER";
+            if (msg) msg.innerHTML = `${winner.isHuman ? 'Great Strategy!' : `CPU ${winner.id} wins.`}`;
+
+            if (revealedContainer) {
+                revealedContainer.innerHTML = '';
+                players.forEach(p => {
+                    if (!p.isHuman) {
+                        const row = document.createElement('div');
+                        row.className = 'flex flex-col items-center';
+                        row.innerHTML = `<div class="text-xs text-gray-400 mb-1">CPU ${p.id}</div>`;
+                        const cardsRow = document.createElement('div');
+                        cardsRow.className = 'flex gap-1';
+                        p.hand.forEach(c => {
+                             cardsRow.innerHTML += `<div class="text-[10px] bg-white text-black px-1 rounded border border-gray-400 ${c.color}">${c.display}${c.suitChar}</div>`;
+                        });
+                        row.appendChild(cardsRow);
+                        revealedContainer.appendChild(row);
+                    }
+                });
+            }
+        }
+
+        function playAgain() {
+            document.getElementById('modal').classList.add('hidden');
+            document.getElementById('start-screen').classList.add('hidden'); 
+            initializeGame();
+        }
+
+        function startGame() {
+            document.getElementById('start-screen').classList.add('hidden');
+            initializeGame();
+        }
+
+        function initializeGame() {
+            const deck = createDeck();
+            shuffleDeck(deck);
+            dealCards(deck);
+            
+            isFirstGameTurn = true;
+            isGameOver = false;
+            passesInARow = 0;
+            tableHand = null;
+
+            const startCard = players.flatMap(p => p.hand).find(c => c.rank === '3' && c.suit === 'D');
+            const startPlayer = players.find(p => p.hand.includes(startCard));
+            currentPlayerIndex = startPlayer ? startPlayer.id : 0;
+
+            renderUI();
+
+            // Initial Start Delay Logic
+            const gameStatus = document.getElementById('game-status-message');
+            if(gameStatus) gameStatus.textContent = "Dealing cards...";
+
+            setTimeout(() => {
+                const startName = currentPlayerIndex === 0 ? "You have 3♦" : `CPU ${currentPlayerIndex} has 3♦`;
+                if(gameStatus) gameStatus.textContent = `${startName} starts!`;
+
+                if (currentPlayerIndex !== 0) {
+                    setTimeout(runComputerTurn, 1500);
+                }
+            }, 1500);
+        }
+        
+        // No auto-init on window.onload, wait for user start
+    </script>
+</body>
+</html>
